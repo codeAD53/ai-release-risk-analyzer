@@ -8,8 +8,7 @@ risks deserve attention. Results should be useful in a code review: each
 finding should be traceable to repository evidence, and analysis should not
 claim certainty that the evidence does not support.
 
-This document describes the proposed design. The repository currently contains
-the project outline, not an implemented system.
+This document describes the current design and implementation boundaries.
 
 ## Design principles
 
@@ -48,7 +47,7 @@ flowchart LR
     end
 
     repository[("Git repository<br/>base + head revisions")]
-    ai["AI provider<br/>(optional, future)"]
+    ai["AI provider<br/>(optional)"]
     database[("PostgreSQL<br/>(optional, future)")]
 
     client --> api
@@ -63,8 +62,8 @@ flowchart LR
     classDef core fill:#eaf7ef,stroke:#3f8f5f,color:#173d25,stroke-width:1.5px
     classDef future fill:#fff5df,stroke:#c28a19,color:#553b08,stroke-dasharray:5 4
     class client,api,dashboard entry
-    class diff,evidence,findings,explain core
-    class ai,database future
+    class diff,evidence,findings,explain,ai core
+    class database future
 ```
 
 The analysis package owns the domain logic and report types. The API validates
@@ -72,6 +71,17 @@ requests, coordinates analysis, and returns results. A future React +
 TypeScript dashboard presents reports; it does not calculate risk. PostgreSQL
 is an optional persistence layer for saved reports and history, not a
 prerequisite for analyzing a change.
+
+## Code organization
+
+- `apps/api/src` contains the HTTP application and process entry point.
+- `packages/analysis/src/analysis` contains deterministic diff, dependency,
+  impact, explanation, and risk logic.
+- `packages/analysis/src/ai` contains the AI provider contract, prompt and
+  response validation, and Gemini provider implementation.
+- `packages/analysis/src/index.ts` is the package's public export surface.
+- Analysis tests are grouped under `packages/analysis/tests/analysis` and
+  `packages/analysis/tests/ai`; API tests remain under `apps/api/tests`.
 
 ## Analysis flow
 
@@ -87,10 +97,13 @@ prerequisite for analyzing a change.
 4. **Derive findings.** Apply documented static rules to identify potentially
    affected components, candidate tests, and risk signals. Keep the rule and
    evidence behind each finding available to the report.
-5. **Explain, optionally.** If enabled, an AI provider may turn collected
-   evidence into a concise explanation. It must not add unsupported impacted
-   files, tests, or risks. Provider failures should be reported as unavailable
-   explanations; they must not erase static findings.
+5. **Add insights, optionally.** The deterministic explanation and risk result
+   remain unchanged. If configured, Gemini receives the evidence report,
+   deterministic explanation, bounded diffs, and affected-source excerpts. It
+   may return separate, evidence-referenced behavioral insights; it cannot
+   change findings, scores, or categories. If Gemini is unavailable or returns
+   invalid output, the API keeps the deterministic report and marks AI
+   insights unavailable. No secondary AI provider is used.
 6. **Return a report.** Include the compared revisions, findings, evidence,
    analysis limitations, and any partial failures. Persist the report only
    when a persistence feature is configured.
@@ -163,7 +176,10 @@ and report impact can be made explicit.
 - Bound work by repository size, diff size, and analysis time; return a clear
   partial result or error when a limit is reached.
 - Do not expose secrets or unrestricted repository contents to an AI provider.
-  Send only the minimum relevant evidence, and make provider use configurable.
+  Exclude known sensitive and generated paths, redact common secret formats,
+  and send only bounded relevant source context. These heuristics do not
+  guarantee secret detection; make provider use configurable and disclose that
+  selected code is sent to the configured provider.
 - Keep credentials and provider configuration outside source control.
 - Do not trigger deployments, merges, or release decisions. The report informs
   a human reviewer.

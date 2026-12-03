@@ -87,7 +87,7 @@ function scoreUnresolvedImports(count: number): RiskFactor {
     return {
         name: "New unresolved imports",
         points,
-        explanation: count === 0 ? "No newly unresolved imports were indentified." : `${count} newly unresolved local import(s) may indicate broken dependencies.`,
+        explanation: count === 0 ? "No newly unresolved imports were identified." : `${count} newly unresolved local import(s) may indicate broken dependencies.`,
     };
 }
 

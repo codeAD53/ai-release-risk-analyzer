@@ -11,7 +11,10 @@ export interface DependencyGraph {
     dependents: Record<string, string[]>;
     unresolvedImports: UnresolvedImport[];
 }
-
+export interface DependencyPathEvidence {
+    changedFile: string;
+    path: string[];
+}
 const SOURCE_EXTENSIONS = new Set([".ts", ".tsx", ".js", ".jsx"]);
 const IGNORE_DIRECTORIES = new Set([
     "node_modules",
@@ -195,4 +198,38 @@ export function findAffectedFiles(
     }
 
     return [...affected].sort();
+}
+
+export function findAffectedPaths(
+    graph: DependencyGraph,
+    changedFile: string
+): DependencyPathEvidence[] {
+    const queue: string[] = [changedFile];
+    // TO store the shortest known path to each visited file.
+    const paths = new Map<string, string[]>();
+    paths.set(changedFile, [changedFile]);
+    while (queue.length > 0){
+        const currentFile = queue.shift()!;
+        const currentPath = paths.get(currentFile)!;
+        //Sort neighbors to make path selection deterministic.
+        const dependents = [
+            ...(graph.dependents[currentFile] ?? [])
+        ].sort();
+        for(const dependent of dependents){
+            // Avoid revisitinf files and circular dependencies
+            if(paths.has(dependent)){
+                continue;
+            }
+            const nextPath = [...currentPath, dependent];
+            paths.set(dependent, nextPath);
+            queue.push(dependent);
+        }
+    }
+    return [...paths.entries()]
+            .filter(([file]) => file !== changedFile)
+            .sort(([a], [b]) => a.localeCompare(b))
+            .map(([file,path]) => ({
+                changedFile,
+                path
+            }));
 }

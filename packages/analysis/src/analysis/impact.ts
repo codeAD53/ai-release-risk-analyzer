@@ -1,6 +1,7 @@
-import { analyzeGitDiff, type GitDiffResult } from "./index.js";
+import { analyzeGitDiff, type GitDiffResult } from "./git-diff.js";
 import { calculateReleaseRisk, type ReleaseRiskResult } from "./risk.js";
-import { buildDependencyGraph, findAffectedFiles, type DependencyGraph, type UnresolvedImport } from "./dependency.js";
+import { buildDependencyGraph, findAffectedFiles, findAffectedPaths, type DependencyGraph, type UnresolvedImport, type DependencyPathEvidence } from "./dependency.js";
+import  { generateDeterministicExplanation, type AffectedFileEvidence, type EvidenceReport, type DeterministicExplanationResult } from "./explanation.js";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { join } from "node:path";
@@ -12,9 +13,13 @@ const execFileSync = promisify(execFile);
 export interface ImpactAnalysisResult{
     diff: GitDiffResult,
     affectedFiles: string[];
+    affectedFileEvidence: AffectedFileEvidence[];
     affectedTests: string[];
     newlyUnresolvedImports: UnresolvedImport[];
     risk: ReleaseRiskResult;
+
+    evidenceReport: EvidenceReport,
+    explanation: DeterministicExplanationResult;
 }
 
 function isTestPath(file: string): boolean {
@@ -86,14 +91,27 @@ export async function analyzeChangeImpact(repositoryPath:string,
     const newlyUnresolvedImports = targetGraph.unresolvedImports.filter((unresolvedImport)=>
         !baseUnresolvedImport.has(getUnresolvedImportKey(unresolvedImport)));
 
-    const affected = new Set<string>();
+    const affectedEvidence = new Map<string, DependencyPathEvidence[]>();
 
     for(const file of diff.files){
-        const changedPaths = file.previousPath ? [file.previousPath, file.path]:[file.path];
+        const changedPaths = file.previousPath ? [file.previousPath, file.path] : [file.path];
         for(const changePath of changedPaths){
             for(const graph of [baseGraph, targetGraph]){
-                for(const affectedFile of findAffectedFiles(graph,changePath)){
-                    affected.add(affectedFile);
+                const paths = findAffectedPaths(graph, changePath);
+                for(const evidence of paths){
+                    const affectedFile = evidence.path.at(-1)!;
+                    const existingPaths = affectedEvidence.get(affectedFile) ?? [];
+
+                    // Avoid storing duplicate dependency paths.
+                    const alreadyExists = existingPaths.some(
+                        existing =>
+                                existing.changedFile === evidence.changedFile &&
+                                JSON.stringify(existing.path) === JSON.stringify(evidence.path)
+                    );
+                    if(!alreadyExists){
+                        existingPaths.push(evidence);
+                    }
+                    affectedEvidence.set(affectedFile, existingPaths);
                 }
             }
         }
@@ -103,10 +121,18 @@ export async function analyzeChangeImpact(repositoryPath:string,
             file.previousPath ? [file.path, file.previousPath] : [file.path])
     );
 
-    
-    const affectedFiles = [...affected]
-            .filter(file => !changedPaths.has(file))
-            .sort();
+    const affectedFileEvidence: AffectedFileEvidence[] = [
+        ...affectedEvidence.entries()
+    ]
+        .filter(([file]) => !changedPaths.has(file))
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([file, dependencyPaths]) => ({
+            path: file,
+            dependencyPaths
+        }));
+    const affectedFiles = affectedFileEvidence.map(
+        evidence => evidence.path
+    );
     
     const directlyChangeTests = diff.files.flatMap(file => [file.path, ...(file.previousPath ? [file.previousPath] : [])]).filter(isTestPath);
     const affectedTests = [...new Set([
@@ -125,12 +151,29 @@ export async function analyzeChangeImpact(repositoryPath:string,
         affectedFiles: affectedFiles.length,
         affectedTests: existingAffectedTests.length,
         newUnresolvedImports: newlyUnresolvedImports.length,
-    })
+    });
+
+    const evidenceReport: EvidenceReport = {
+        baseCommit: diff.baseCommit,
+        targetCommit: diff.targetCommit,
+        changedFiles: diff.files,
+        affectedFiles: affectedFileEvidence,
+        affectedTests: {
+            identified: affectedTests,
+            existingInTarget: existingAffectedTests
+        },
+        newlyUnresolvedImports,
+        risk
+    };
+    const explanation = generateDeterministicExplanation(evidenceReport);
     return {
         diff,
         affectedFiles,
+        affectedFileEvidence,
         affectedTests,
         newlyUnresolvedImports,
         risk,
+        evidenceReport,
+        explanation
     };
 }

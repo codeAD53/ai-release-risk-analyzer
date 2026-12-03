@@ -7,12 +7,16 @@
     ".": "./src/index.ts"
   },
   "scripts": {
+    "build": "npm run typecheck",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/*.test.ts"
+    "test": "tsx --test tests/**/*.test.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.5",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "@google/genai": "^3.6.1"
   }
 }
