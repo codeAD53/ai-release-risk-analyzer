@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { calculateReleaseRisk, getRiskCategory } from "../src/risk.js";
+import { calculateReleaseRisk, getRiskCategory } from "../../src/analysis/risk.js";
 
 test("returns zero risk when no files changed and at least three affected tests are identified", () => {
     const result = calculateReleaseRisk({

@@ -12,7 +12,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { analyzeChangeImpact } from "../src/impact.js";
+import { analyzeChangeImpact } from "../../src/analysis/impact.js";
+import { collectSourceChangeContext } from "../../src/analysis/git-diff.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -107,6 +108,156 @@ test("analyzes changed files, affected files, and affected tests", async () => {
       "tests/payment.test.ts"
     ]);
 
+  } finally {
+    await rm(repo, { recursive: true, force: true });
+  }
+});
+
+test("returns an evidence report and structured explanation", async () => {
+  const repo = await createRepository();
+
+  try {
+    await writeRepositoryFile(
+      repo,
+      "src/PaymentService.ts",
+      "export class PaymentService { pay() { return true; } }\n"
+    );
+    await writeRepositoryFile(
+      repo,
+      "src/OrderService.ts",
+      'import { PaymentService } from "./PaymentService";\n' +
+      "export function checkout() { return new PaymentService().pay(); }\n"
+    );
+    const baseCommit = await commitAll(repo, "Initial commit");
+
+    await writeRepositoryFile(
+      repo,
+      "src/PaymentService.ts",
+      "export class PaymentService { pay() { return false; } }\n"
+    );
+    const targetCommit = await commitAll(repo, "Change payment behavior");
+
+    const result = await analyzeChangeImpact(
+      repo,
+      baseCommit,
+      targetCommit
+    );
+
+    assert.ok(result.evidenceReport);
+    assert.ok(result.explanation);
+
+    assert.equal(
+      result.evidenceReport.baseCommit,
+      baseCommit
+    );
+
+    assert.equal(
+      result.evidenceReport.targetCommit,
+      targetCommit
+    );
+
+    assert.ok(result.explanation.summary.message.includes(baseCommit));
+
+    assert.ok(Array.isArray(result.explanation.impact));
+    assert.ok(Array.isArray(result.explanation.risk));
+    assert.ok(Array.isArray(result.explanation.recommendation));
+
+    const sourceContext = await collectSourceChangeContext(
+      repo,
+      baseCommit,
+      targetCommit,
+      result.diff.files,
+      result.evidenceReport.affectedFiles.map(file => file.path)
+    );
+    assert.deepEqual(sourceContext.changes.map(change => ({
+      path: change.path,
+      status: change.status
+    })), [{
+      path: "src/PaymentService.ts",
+      status: "modified"
+    }]);
+    assert.match(sourceContext.changes[0].diff, /return false/);
+    assert.deepEqual(sourceContext.affectedSources.map(file => file.path), [
+      "src/OrderService.ts"
+    ]);
+    assert.match(
+      sourceContext.affectedSources[0].source,
+      /new PaymentService\(\)\.pay/
+    );
+    assert.equal(sourceContext.truncated, false);
+
+  } finally {
+    await rm(repo, { recursive: true, force: true });
+  }
+});
+
+test("omits sensitive paths and redacts common secret values", async () => {
+  const repo = await createRepository();
+
+  try {
+    await writeRepositoryFile(repo, ".env", "API_KEY=old-secret-value\n");
+    await writeRepositoryFile(
+      repo,
+      "src/config.ts",
+      'export const GEMINI_API_KEY = "old-code-secret";\n'
+    );
+    const baseCommit = await commitAll(repo, "Initial commit");
+
+    await writeRepositoryFile(repo, ".env", "API_KEY=new-secret-value\n");
+    await writeRepositoryFile(
+      repo,
+      "src/config.ts",
+      'export const GEMINI_API_KEY = "new-code-secret";\n' +
+      'export const docs = "ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ123456";\n'
+    );
+    const targetCommit = await commitAll(repo, "Change credentials");
+    const result = await analyzeChangeImpact(repo, baseCommit, targetCommit);
+    const sourceContext = await collectSourceChangeContext(
+      repo,
+      baseCommit,
+      targetCommit,
+      result.diff.files
+    );
+    const serializedContext = JSON.stringify(sourceContext);
+
+    assert.deepEqual(sourceContext.changes.map(change => change.path), [
+      "src/config.ts"
+    ]);
+    assert.equal(sourceContext.omittedFiles, 1);
+    assert.doesNotMatch(serializedContext, /old-secret-value|new-secret-value/);
+    assert.doesNotMatch(serializedContext, /old-code-secret|new-code-secret/);
+    assert.doesNotMatch(serializedContext, /ghp_[A-Za-z0-9]+/);
+    assert.match(serializedContext, /\[REDACTED\]/);
+  } finally {
+    await rm(repo, { recursive: true, force: true });
+  }
+});
+
+test("bounds source diff context and reports when it was truncated", async () => {
+  const repo = await createRepository();
+
+  try {
+    await writeRepositoryFile(repo, "src/large.ts", "export const value = 1;\n");
+    const baseCommit = await commitAll(repo, "Initial commit");
+
+    await writeRepositoryFile(
+      repo,
+      "src/large.ts",
+      `export const value = "${"x".repeat(20 * 1024)}";\n`
+    );
+    const targetCommit = await commitAll(repo, "Add large source change");
+    const result = await analyzeChangeImpact(repo, baseCommit, targetCommit);
+    const sourceContext = await collectSourceChangeContext(
+      repo,
+      baseCommit,
+      targetCommit,
+      result.diff.files
+    );
+
+    assert.equal(sourceContext.truncated, true);
+    assert.ok(
+      Buffer.byteLength(sourceContext.changes[0].diff, "utf8") <= 12 * 1024
+    );
   } finally {
     await rm(repo, { recursive: true, force: true });
   }
@@ -402,7 +553,7 @@ test("detects a newly unresolved import introduced by a changed file", async () 
     await writeRepositoryFile(
       repo,
       "src/OrderService.ts",
-      'import { MissingService } from "./MissingService";\n' +
+      'import {MissingService} from "./MissingService";\n' +
       "export class OrderService extends MissingService {}\n"
     );
 
@@ -483,4 +634,91 @@ test("does not count a deleted test toward release risk coverage", async () => {
   }
 });
 
+test("preserves dependency paths for directly and transitively affected files", async () => {
+  const repo = await createRepository();
+
+  try {
+    // Create the initial project structure.
+    await writeRepositoryFile(
+      repo,
+      "src/services/PaymentService.ts",
+      "export class PaymentService { pay() { return true; } }\n"
+    );
+
+    await writeRepositoryFile(
+      repo,
+      "src/services/OrderService.ts",
+      'import { PaymentService } from "./PaymentService";\n' +
+      "export class OrderService extends PaymentService {}\n"
+    );
+
+    await writeRepositoryFile(
+      repo,
+      "src/controllers/CheckoutController.ts",
+      'import { OrderService } from "../services/OrderService";\n' +
+      "export class CheckoutController extends OrderService {}\n"
+    );
+
+    // Save the initial version.
+    const baseCommit = await commitAll(repo, "Initial commit");
+
+    // Modify PaymentService.
+    await writeRepositoryFile(
+      repo,
+      "src/services/PaymentService.ts",
+      "export class PaymentService { pay() { return false; } }\n"
+    );
+
+    // Save the modified version.
+    const targetCommit = await commitAll(
+      repo,
+      "Modify payment behavior"
+    );
+
+    // Run the complete impact analysis.
+    const result = await analyzeChangeImpact(
+      repo,
+      baseCommit,
+      targetCommit
+    );
+
+    // Verify affected files.
+    assert.deepEqual(result.affectedFiles, [
+      "src/controllers/CheckoutController.ts",
+      "src/services/OrderService.ts"
+    ]);
+
+    // Verify dependency-path evidence.
+    assert.deepEqual(result.affectedFileEvidence, [
+      {
+        path: "src/controllers/CheckoutController.ts",
+        dependencyPaths: [
+          {
+            changedFile: "src/services/PaymentService.ts",
+            path: [
+              "src/services/PaymentService.ts",
+              "src/services/OrderService.ts",
+              "src/controllers/CheckoutController.ts"
+            ]
+          }
+        ]
+      },
+      {
+        path: "src/services/OrderService.ts",
+        dependencyPaths: [
+          {
+            changedFile: "src/services/PaymentService.ts",
+            path: [
+              "src/services/PaymentService.ts",
+              "src/services/OrderService.ts"
+            ]
+          }
+        ]
+      }
+    ]);
+
+  } finally {
+    await rm(repo, { recursive: true, force: true });
+  }
+});
 

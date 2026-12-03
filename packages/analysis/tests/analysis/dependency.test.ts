@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { buildDependencyGraph, findAffectedFiles, findAffectedPaths } from "../../src/analysis/dependency.js";
 
-import { buildDependencyGraph, findAffectedFiles } from "../src/dependency.js";
 test("builds dependencies and reverse dependents", async() => {
   const repo = await mkdtemp(join(tmpdir(), "dependency-test-"));
   try{
@@ -297,6 +297,96 @@ test("resolves .js imports to TSX source files", async () => {
         );
 
         assert.deepEqual(graph.unresolvedImports, []);
+    } finally {
+        await rm(repo, { recursive: true, force: true });
+    }
+});
+
+
+test("finds direct and transitive dependency paths", async () => {
+    const repo = await mkdtemp(
+        join(tmpdir(), "dependency-path-test-")
+    );
+
+    try {
+        await mkdir(join(repo, "src"), { recursive: true });
+
+        await writeFile(
+            join(repo, "src", "PaymentService.ts"),
+            "export class PaymentService {}"
+        );
+
+        await writeFile(
+            join(repo, "src", "OrderService.ts"),
+            'import { PaymentService } from "./PaymentService";'
+        );
+
+        await writeFile(
+            join(repo, "src", "CheckoutController.ts"),
+            'import { OrderService } from "./OrderService";'
+        );
+
+        const graph = await buildDependencyGraph(repo);
+
+        const paths = findAffectedPaths(
+            graph,
+            "src/PaymentService.ts"
+        );
+
+        assert.deepEqual(paths, [
+            {
+                changedFile: "src/PaymentService.ts",
+                path: [
+                    "src/PaymentService.ts",
+                    "src/OrderService.ts",
+                    "src/CheckoutController.ts"
+                ]
+            },
+            {
+                changedFile: "src/PaymentService.ts",
+                path: [
+                    "src/PaymentService.ts",
+                    "src/OrderService.ts"
+                ]
+            },
+        ].sort((a, b) => a.path.at(-1)!.localeCompare(
+            b.path.at(-1)!
+        )));
+
+    } finally {
+        await rm(repo, { recursive: true, force: true });
+    }
+});
+
+test("handles circular dependencies without infinite traversal", async () => {
+    const repo = await mkdtemp(
+        join(tmpdir(), "dependency-cycle-test-")
+    );
+
+    try {
+        await mkdir(join(repo, "src"), { recursive: true });
+
+        await writeFile(
+            join(repo, "src", "A.ts"),
+            'import "./B";'
+        );
+
+        await writeFile(
+            join(repo, "src", "B.ts"),
+            'import "./A";'
+        );
+
+        const graph = await buildDependencyGraph(repo);
+
+        const paths = findAffectedPaths(graph, "src/A.ts");
+
+        assert.deepEqual(paths, [
+            {
+                changedFile: "src/A.ts",
+                path: ["src/A.ts", "src/B.ts"]
+            }
+        ]);
+
     } finally {
         await rm(repo, { recursive: true, force: true });
     }
