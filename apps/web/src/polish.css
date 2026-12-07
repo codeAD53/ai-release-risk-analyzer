@@ -1,0 +1,279 @@
+
+:root {
+  --t1: #1f2d24;   /* headings / key values   14.4:1 on white */
+  --t2: #3b493f;   /* body copy                9.5:1 */
+  --t3: #5a685e;   /* secondary / labels       5.9:1 (old greys were 2.6–3.9) */
+  --seg-0: #b5863c;
+  --seg-1: #5f8a69;
+  --seg-2: #7f7aa8;
+  --seg-3: #c17c55;
+}
+
+/* ---------- Shell: slimmer sidebar + topbar ---------- */
+.sidebar { width: 216px; padding: 22px 14px 14px; }
+.workspace { margin-left: 216px; }
+.sidebar-brand { margin: 0 6px 28px; }
+.sidebar-label { margin-bottom: 8px; font-size: 12px; color: var(--t3); }
+.nav-item { min-height: 40px; font-size: 14px; color: var(--t2); }
+.nav-item-active, .nav-item-active:hover { color: var(--forest); }
+.sidebar-connection { margin-top: 24px; padding: 11px 10px; }
+.sidebar-connection strong, .sidebar-user-copy strong { font-size: 13px; color: var(--t1); }
+.sidebar-connection div span, .sidebar-user-copy small, .sidebar-caption { font-size: 12px; color: var(--t3); }
+.sidebar-caption { line-height: 1.45; }
+
+.workspace-topbar { height: 54px; padding: 0 36px; }
+.breadcrumb { color: var(--t3); font-size: 13px; }
+.breadcrumb strong { color: var(--t1); font-size: 13px; }
+.demo-badge { color: var(--t3); font-size: 13px; }
+.avatar-name { color: var(--t1); font-size: 13px; }
+
+/* ---------- Page frame ---------- */
+.dashboard-content { width: min(1280px, 100%); padding: 22px 36px 20px; }
+.page-heading { margin-bottom: 14px; }
+.eyebrow { color: #3f6148; font-size: 12px; }
+.eyebrow-muted { margin-bottom: 5px; color: var(--t3); }
+.page-heading h1 { margin-bottom: 3px; color: var(--t1); font-size: 26px; }
+.page-heading p { color: var(--t3); font-size: 14px; }
+.page-heading-compact { margin-bottom: 10px; }
+.page-heading-compact .eyebrow,
+.page-heading-compact p,
+.page-heading-compact .server-repo-chip { display: none; }
+.page-heading-compact h1 { margin: 0; font-size: 22px; }
+.avatar, .avatar-button .avatar { font-size: 12px; }
+.server-repo-chip small { color: var(--t3); font-size: 12px; }
+.server-repo-chip strong { color: var(--t1); font-size: 13px; }
+
+/* ---------- Cards: no hover lift (it makes text jump), tighter padding ---------- */
+.analysis-panel:hover, .risk-summary:hover, .result-card:hover { transform: none; }
+.analysis-panel { padding: 16px 18px 12px; }
+.analysis-panel-heading { margin-bottom: 14px; }
+.analysis-panel-heading h2 { color: var(--t1); font-size: 16px; }
+.analysis-panel-heading p { color: var(--t3); font-size: 13px; }
+.commit-field { color: var(--t2); font-size: 13px; }
+.label-hint { color: var(--t3); }
+.input-wrap input { font-size: 14px; color: var(--t1); }
+.input-wrap input::placeholder { color: #75847a; }
+.button { font-size: 13px; }
+.analysis-form .repository-url-row,
+.analysis-form .branch-comparison,
+.analysis-form .same-branch-section { grid-column: 1 / -1; }
+.repository-url-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 12px; }
+.repository-url-field { min-width: 0; }
+.repository-url-field .input-wrap input { font-family: inherit; }
+.load-branches-button { min-height: 39px; }
+.branch-comparison { display: grid; grid-template-columns: minmax(0, 1fr) 22px minmax(0, 1fr) auto; align-items: end; gap: 12px; }
+.branch-select-wrap select {
+  width: 100%; min-width: 0; padding: 0; border: 0; outline: 0; background: transparent;
+  color: var(--t1); font: inherit; text-overflow: ellipsis;
+}
+.branch-select-wrap select:focus-visible { outline: 2px solid #7e9b84; outline-offset: 3px; }
+.branch-comparison .analyze-button { min-width: 152px; grid-column: auto; justify-self: stretch; }
+.same-branch-section { display: grid; gap: 10px; padding: 11px 12px; border: 1px solid #e8ece8; border-radius: 8px; background: #f9fbf9; }
+.same-branch-section > p { margin: 0; color: var(--t3); font-size: 12.5px; }
+.commit-comparison { display: grid; grid-template-columns: minmax(0, 1fr) 22px minmax(0, 1fr); align-items: end; gap: 12px; }
+.same-branch-section .history-empty { color: #8d5a31; }
+.analysis-form-footer { align-items: center; color: var(--t3); font-size: 12.5px; }
+.footer-actions { display: inline-flex; gap: 16px; }
+.link-button {
+  padding: 0; border: 0; background: none; color: var(--forest);
+  font-size: 12.5px; font-weight: 650; text-decoration: underline; text-underline-offset: 3px;
+}
+.link-button:hover { color: #1f3d29; }
+
+/* Collapsed form once a result exists */
+.compare-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  padding: 9px 14px; border: 1px solid #e7ebe6; border-radius: 10px; background: #fff; color: var(--t3);
+}
+.compare-bar-label { margin-right: 4px; color: var(--t3); font-size: 12px; font-weight: 750; letter-spacing: 1px; }
+.commit-chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 6px;
+  background: #f1f5f1; color: var(--t1); font-family: var(--mono); font-size: 13px;
+}
+.commit-chip small { color: var(--t3); font-size: 11px; }
+.compare-repository { max-width: 250px; overflow: hidden; color: var(--t3); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.compare-bar .button { min-height: 32px; margin-left: auto; }
+
+.error-banner { font-size: 13px; }
+.empty-state { min-height: 250px; padding: 26px 20px; }
+.empty-state h2 { color: var(--t1); font-size: 19px; }
+.empty-state > p { color: var(--t3); font-size: 14px; }
+.empty-feature-row { color: var(--t2); font-size: 13px; }
+.dashboard-disclaimer { margin-top: 12px; color: var(--t3); font-size: 12px; }
+
+/* ---------- Results ---------- */
+.results-stack { gap: 12px; margin-top: 12px; }
+
+/* Verdict card */
+.risk-summary { padding: 16px 18px 0; }
+.risk-score-wrap { flex-wrap: wrap; gap: 18px; }
+.risk-score-ring { width: 84px; height: 84px; }
+.risk-score-center { width: 68px; height: 68px; }
+.risk-score-center strong { color: var(--t1); font-size: 28px; }
+.risk-score-center span { color: var(--t3); font-size: 12px; }
+.risk-kicker { color: var(--t3); font-size: 12px; }
+.risk-score-copy { flex: 1 1 340px; }
+.risk-score-copy h2 { margin: 2px 0 4px; color: var(--t1); font-size: 24px; }
+.risk-score-copy p { color: var(--t2); font-size: 15px; line-height: 1.75; }
+.risk-summary-text { max-width: 720px; }
+.risk-summary-text strong { color: var(--t1); font-weight: 700; }
+.sha-chip {
+  display: inline-block; padding: 1px 7px; border-radius: 6px; background: #edf3ee;
+  color: #2f5238; font-family: var(--mono); font-size: 13px; font-weight: 600; letter-spacing: 0.2px;
+}
+.risk-summary-text strong.risk-word { padding: 1px 8px; border-radius: 999px; font-size: 13.5px; }
+.risk-word-low { background: #e6f1e8; color: #2f6a3d; }
+.risk-word-moderate { background: #f8efd9; color: #7a5612; }
+.risk-word-high { background: #f8e4d6; color: #8a4318; }
+.risk-word-critical { background: #f7dcd8; color: #8c2b21; }
+.risk-metrics { margin: 14px -18px 0; }
+.risk-metric { min-height: 58px; padding: 9px 16px; }
+.risk-metric strong { color: var(--t1); font-size: 22px; }
+.risk-metric small { color: var(--t3); font-size: 13px; }
+
+/* Two independent columns: no more equal-height stretching */
+.results-columns { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 12px; }
+.results-col { display: flex; min-width: 0; flex-direction: column; gap: 12px; }
+.result-card { padding: 14px 16px; }
+.card-heading { margin-bottom: 10px; }
+.card-heading h2 { color: var(--t1); font-size: 15px; }
+.card-heading p { color: var(--t3); font-size: 12.5px; }
+.small-count, .inline-count { color: var(--t2); font-size: 12px; }
+.filter-chip { min-height: 28px; color: var(--t2); font-size: 13px; }
+.filter-chip span { color: var(--t3); font-size: 12px; }
+.filter-chip-active, .filter-chip-active:hover { color: #2f5238; }
+.changed-file-row { min-height: 40px; }
+.changed-file-path strong { color: var(--t1); font-size: 13px; }
+.changed-file-path small { color: var(--t3); font-size: 12px; }
+.status-tag { padding: 3px 8px; font-size: 12px; font-weight: 600; }
+.list-empty, .no-findings { margin: 4px 0 0; color: var(--t3); font-size: 13px; }
+
+/* Score factors: biggest first, coloured bar, zero-point factors folded away */
+.score-bar {
+  display: flex; height: 10px; gap: 2px; margin: 0 0 6px; overflow: hidden;
+  border-radius: 6px; background: #eef1ee;
+}
+.score-bar .seg { min-width: 8px; }
+.seg-0 { background: var(--seg-0); } .seg-1 { background: var(--seg-1); }
+.seg-2 { background: var(--seg-2); } .seg-3 { background: var(--seg-3); }
+.factor-list { grid-auto-rows: auto; }
+.factor-row { padding: 9px 0 9px 12px; box-shadow: inset 3px 0 0 transparent; }
+.factor-seg-0 { box-shadow: inset 3px 0 0 var(--seg-0); }
+.factor-seg-1 { box-shadow: inset 3px 0 0 var(--seg-1); }
+.factor-seg-2 { box-shadow: inset 3px 0 0 var(--seg-2); }
+.factor-seg-3 { box-shadow: inset 3px 0 0 var(--seg-3); }
+.factor-point { min-width: 44px; color: var(--t1); font-size: 15px; }
+.factor-point small { color: var(--t3); font-size: 12px; }
+.factor-row strong { color: var(--t1); font-size: 14px; }
+.factor-row p { margin-top: 2px; color: var(--t2); font-size: 13px; line-height: 1.45; }
+.factor-quiet {
+  display: flex; align-items: center; gap: 6px; margin: 4px 0 0; padding: 9px 0 0;
+  border-top: 1px solid #f0f2ef; color: var(--t3); font-size: 12.5px;
+}
+.factor-quiet svg { flex: 0 0 auto; color: #5f8a69; }
+.deterministic-note { margin: 10px -16px -14px; padding: 9px 16px; color: var(--t3); font-size: 12.5px; }
+
+/* Impact & tests */
+.impact-section { padding: 10px 0 8px; }
+.impact-section h3, .guidance-group h3 { color: var(--t1); font-size: 13.5px; }
+.impact-file summary { color: var(--t2); font-size: 13px; }
+.dependency-paths p { color: var(--t2); font-size: 12.5px; }
+.dependency-paths p span { color: var(--t3); }
+.test-row > span { color: var(--t2); font-size: 13px; }
+.test-row small { color: var(--t3); font-size: 12px; }
+.unresolved-box h3 { font-size: 13px; }
+.unresolved-box p { color: #7a6746; font-size: 12.5px; }
+
+/* Guidance */
+.provider-status { margin-bottom: 8px; font-size: 12.5px; }
+.guidance-group { margin-top: 8px; padding-top: 8px; }
+.guidance-item { padding: 7px 0; }
+.guidance-item p { color: var(--t2); font-size: 13.5px; line-height: 1.5; }
+.evidence-tags span { color: var(--t3); font-size: 12px; }
+.ai-guidance h3 { color: #5a5480; }
+.guidance-risk h3 { color: var(--t2); }
+
+/* "Risk evidence" repeats the score factors, so it starts collapsed */
+.guidance-collapsible summary {
+  display: flex; align-items: center; gap: 7px; min-height: 26px; cursor: pointer; list-style: none;
+  color: var(--t1); font-size: 13.5px; font-weight: 670;
+}
+.guidance-collapsible summary::-webkit-details-marker { display: none; }
+.guidance-collapsible summary > svg:last-child { color: var(--t3); transition: transform 140ms ease; }
+.guidance-collapsible[open] summary > svg:last-child { transform: rotate(180deg); }
+.guidance-collapsible summary .inline-count { margin-left: auto; margin-right: 4px; }
+
+/* ---------- Landing page (preview card + trust badges) ---------- */
+.hero-proof { gap: 24px; margin-top: 24px; }
+.hero-proof span { gap: 8px; color: var(--t2); font-size: 15px; font-weight: 550; }
+.hero-proof svg { width: 18px; height: 18px; color: #4f7a58; }
+.hero-note { color: var(--t3); font-size: 13px; }
+.preview-card { width: min(450px, 94%); padding: 20px 22px 18px; transform: rotate(-0.6deg); backface-visibility: hidden; }
+.preview-label { color: var(--t3); font-size: 12px; }
+.preview-date { color: var(--t3); font-size: 11px; }
+.preview-repo strong { color: var(--t1); font-size: 15px; }
+.preview-repo small { color: var(--t3); font-size: 12.5px; }
+.preview-status { color: #3f6a49; font-size: 12.5px; }
+.risk-ring { width: 64px; height: 64px; }
+.risk-ring strong { color: var(--t1); font-size: 22px; }
+.risk-ring small { color: var(--t3); font-size: 11px; }
+.risk-copy > strong { color: #70592d; font-size: 18px; }
+.risk-copy > small { color: var(--t3); font-size: 12.5px; }
+.preview-stats strong { color: var(--t1); font-size: 16px; }
+.preview-stats small { color: var(--t3); font-size: 12px; }
+.preview-file { min-height: 38px; color: var(--t1); font-size: 12.5px; }
+.file-indicator { width: 19px; height: 19px; font-size: 11px; }
+.file-lines { color: var(--t3); font-size: 12px; }
+.preview-insight strong { color: #4d4868; font-size: 13px; }
+.preview-insight small { color: var(--t3); font-size: 12px; }
+.floating-check { right: calc(50% - 222px); }
+.feature-item p { color: var(--t3); font-size: 13px; }
+.marketing-footer { color: var(--t3); font-size: 12px; }
+.demo-footnote { color: var(--t3); }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1120px) {
+  .dashboard-content, .workspace-topbar { padding-right: 24px; padding-left: 24px; }
+}
+
+@media (max-width: 900px) {
+  .sidebar { width: 190px; }
+  .workspace { margin-left: 190px; }
+  /* single column: factors first (what a reviewer wants), then files, impact, guidance */
+  .results-columns { grid-template-columns: 1fr; }
+  .results-col { display: contents; }
+  .risk-factors-card { order: 1; }
+  .changed-card { order: 2; }
+  .impact-card { order: 3; }
+  .insight-card { order: 4; }
+}
+
+@media (max-width: 640px) {
+  .sidebar { width: 100%; padding: 10px 14px; }
+  .workspace { margin-left: 0; }
+  .workspace-topbar { height: 48px; padding: 0 14px; }
+  .dashboard-content { padding: 16px 14px 18px; }
+  .page-heading h1 { font-size: 22px; }
+  .nav-item { min-height: 34px; font-size: 13px; }
+  .breadcrumb, .breadcrumb strong { font-size: 12px; }
+  .risk-score-ring { width: 72px; height: 72px; }
+  .risk-score-center { width: 58px; height: 58px; }
+  .risk-score-center strong { font-size: 22px; }
+  .risk-score-copy h2 { font-size: 20px; }
+  .risk-metrics { margin: 12px -14px 0; }
+  .risk-metric small { font-size: 12px; }
+  .risk-summary { padding: 14px 14px 0; }
+  .result-card { padding: 13px 14px; }
+  .deterministic-note { margin: 10px -14px -13px; padding: 9px 14px; }
+  .compare-bar .button { margin-left: 0; }
+  .repository-url-row { grid-template-columns: 1fr; }
+  .load-branches-button { width: 100%; }
+  .branch-comparison { grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr); }
+  .branch-comparison .analyze-button { grid-column: 1 / -1; width: 100%; }
+  .commit-comparison { grid-template-columns: 1fr 20px 1fr; }
+  .compare-repository { max-width: 100%; }
+  .hero-proof span { font-size: 13px; }
+  .preview-card { width: min(400px, 98%); }
+  .floating-check { right: calc(50% - 185px); }
+}
+.file-status { font-size: 12px; }
