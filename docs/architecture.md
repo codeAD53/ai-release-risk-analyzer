@@ -31,8 +31,9 @@ flowchart LR
 
     subgraph application["Application"]
         direction LR
-        dashboard["Dashboard<br/>(future)"]
+        dashboard["React dashboard"]
         api["API<br/>apps/api"]
+        repository_access["Repository access<br/>validate origin + resolve refs"]
 
         subgraph analysis["Analysis package · packages/analysis"]
             direction TB
@@ -43,16 +44,20 @@ flowchart LR
             diff --> evidence --> findings --> explain
         end
 
-        api --> diff
+        api --> repository_access --> diff
     end
 
-    repository[("Git repository<br/>base + head revisions")]
+    local_repository[("Configured local Git repository<br/>includes unpushed commits")]
+    remote_repository[("Public HTTPS Git repository<br/>remote-analysis flow")]
     ai["AI provider<br/>(optional)"]
     database[("PostgreSQL<br/>(optional, future)")]
 
     client --> api
     dashboard -. "uses" .-> api
-    diff -. "reads revisions" .-> repository
+    repository_access -. "reads local refs and history" .-> local_repository
+    repository_access -. "lists branches + fetches selected tips" .-> remote_repository
+    diff -. "reads revisions" .-> local_repository
+    diff -. "reads temporary checkout" .-> remote_repository
     explain -. "minimum relevant evidence" .-> ai
     api -. "saved reports / history" .-> database
     findings --> api
@@ -67,7 +72,9 @@ flowchart LR
 ```
 
 The analysis package owns the domain logic and report types. The API validates
-requests, coordinates analysis, and returns results. A future React +
+requests and coordinates analysis. Local analysis reads refs and commits from
+the configured repository directly, including unpushed commits; the separate
+public remote-analysis flow prepares a temporary checkout. The React +
 TypeScript dashboard presents reports; it does not calculate risk. PostgreSQL
 is an optional persistence layer for saved reports and history, not a
 prerequisite for analyzing a change.
@@ -75,6 +82,9 @@ prerequisite for analyzing a change.
 ## Code organization
 
 - `apps/api/src` contains the HTTP application and process entry point.
+- `apps/api/src/repository.ts` validates the configured repository's origin,
+  lists local branches and history, validates selected commits, and also
+  supports temporary checkouts for public remote analysis.
 - `packages/analysis/src/analysis` contains deterministic diff, dependency,
   impact, explanation, and risk logic.
 - `packages/analysis/src/ai` contains the AI provider contract, prompt and
@@ -85,9 +95,12 @@ prerequisite for analyzing a change.
 
 ## Analysis flow
 
-1. **Accept a comparison.** Identify the repository and the base and head
-   revisions to compare. Validate the request and ensure both revisions are
-   available.
+1. **Accept a comparison.** For local analysis, verify the supplied URL against
+   the configured repository's origin and resolve branch tips or commits from
+   its local history. Same-branch comparisons default to the upstream tracking
+   tip and local branch tip when available. For remote analysis, validate a
+   supported public HTTPS URL and fetch selected refs to a temporary shallow
+   checkout.
 2. **Build the change set.** Compute the diff and collect changed paths and
    relevant change metadata. Treat file contents and repository metadata as
    untrusted input.
@@ -148,6 +161,9 @@ repository evidence.
 ### MVP
 
 - Compare two revisions and identify changed files.
+- Compare local branch tips or select commits from local history, including
+  commits that have not been pushed.
+- Analyze public remote branch tips using a temporary shallow checkout.
 - Return a structured analysis result.
 - Establish the API and analysis-package boundary.
 - Report unavailable or incomplete analysis explicitly.
@@ -157,7 +173,6 @@ repository evidence.
 - Map dependencies and identify potentially affected components.
 - Identify candidate tests using repository evidence.
 - Add evidence-grounded AI explanations.
-- Add a React + TypeScript dashboard.
 - Persist reports in PostgreSQL if users need report history.
 
 ### Deferred
@@ -173,6 +188,13 @@ and report impact can be made explicit.
 - Never execute repository scripts, tests, or build steps as part of analysis by
   default. If execution is added later, it needs explicit isolation, resource
   limits, and opt-in behavior.
+- Bind the local-repository API to loopback. Never accept a filesystem path
+  from the browser; use only the repository path configured on the API server.
+- For remote analysis, accept only HTTPS URLs on supported public Git hosting
+  domains. Disable other Git protocols, bound remote discovery and fetch time,
+  fetch selected branch tips shallowly, and remove temporary checkout data.
+- Private repositories and authenticated Git access are not supported by the
+  current remote-repository flow.
 - Bound work by repository size, diff size, and analysis time; return a clear
   partial result or error when a limit is reached.
 - Do not expose secrets or unrestricted repository contents to an AI provider.
